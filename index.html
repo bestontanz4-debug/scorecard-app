@@ -1,0 +1,133 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1f6b4f"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><style>body{margin:0}</style>
+<script>
+(()=>{const KEY="scorecard-v1";let cb,bad=false,data={};
+try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){bad=true}
+const emit=()=>cb&&cb({docs:Object.entries(data).map(([id,d])=>({id,data:()=>d}))});
+const commit=next=>{if(bad)throw Error("storage");localStorage.setItem(KEY,JSON.stringify(next));data=next;emit()};
+const col={doc:k=>({set:async d=>commit({...data,[k]:JSON.parse(JSON.stringify(d))}),delete:async()=>{const n={...data};delete n[k];commit(n)}}),onSnapshot:(f,fail)=>{if(bad)return fail();cb=f;emit()}};
+window.claude={use:async n=>n==="user"?{id:async()=>"me"}:{collection:()=>col}};
+window.backup={text:()=>JSON.stringify(data),restore:t=>{const n=JSON.parse(t);if(!n||typeof n!=="object"||Array.isArray(n)||!Object.entries(n).every(([k,v])=>/^(\d{4}-|[mqy]-|r-)/.test(k)&&v&&typeof v==="object"))throw Error("bad");commit({...data,...n})}};
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")})();
+</script>
+<title>My Weekly Scorecard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* one column: this week's sheet, then every saved week as rows */
+:root{--bg:#f3f6f4;--card:#fff;--fg:#172420;--mut:#55685f;--line:#c9d6cf;--acc:#1f6b4f;--on:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111815;--card:#19231f;--fg:#e6efea;--mut:#9db0a6;--line:#32443b;--acc:#6fcca4;--on:#0c1b14;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111815;--card:#19231f;--fg:#e6efea;--mut:#9db0a6;--line:#32443b;--acc:#6fcca4;--on:#0c1b14;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+main{max-width:46rem;margin:auto;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{margin:0;font-size:1.6rem}h2{font-size:1.1rem;margin:28px 0 8px}p{color:var(--mut);margin:4px 0 16px}
+input,textarea,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+button{cursor:pointer;min-width:7rem}details{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:10px}summary{cursor:pointer;font-weight:600}.row{gap:10px}.row>span:first-child{min-width:0}.n{display:flex;align-items:center;gap:8px;white-space:nowrap}.n button{min-width:2.4rem}.n.ok b{color:var(--acc)}small{color:var(--mut)}button[aria-pressed=true]{background:var(--acc);color:var(--on);border-color:var(--acc)}
+label.t{display:block;margin-top:14px;font-weight:600}textarea{box-sizing:border-box;width:100%;margin-top:4px;resize:vertical}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.85rem}th,td{border:1px solid var(--line);padding:6px;text-align:left;vertical-align:top;background:var(--card)}
+td button{min-width:0;border:0;padding:0;text-decoration:underline;white-space:nowrap}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+<main>
+<h1>My Weekly Scorecard</h1>
+<p>Five minutes every Sunday. Did you do something meaningful in each area?</p>
+<label>Week of <input type="date" id="week"></label>
+<p id="status" role="status">Loading your saved weeks…</p>
+<fieldset id="form" disabled style="border:0;margin:0;padding:0;min-width:0">
+<div id="areas"></div>
+<label class="t">Biggest achievement<textarea id="win" rows="2"></textarea></label>
+<label class="t">Needs improvement<textarea id="improve" rows="2"></textarea></label>
+<label class="t">Next week's focus<textarea id="focus" rows="2"></textarea></label>
+</fieldset>
+<h2>My 2027 commitments</h2>
+<p>Tap + when you do one. Weekly items belong on Sunday; check the others at the end of each month and quarter.</p>
+<div id="plan"></div>
+<details><summary>My principle and non-negotiables</summary>
+<p>I will not merely admire the person I hope to become. I will intentionally build the habits, character, knowledge and relationships that support that person.</p>
+<ol><li>Consistency over intensity.</li><li>Finish important things before starting new ones.</li><li>Make time for the people and things I value.</li><li>Don't confuse being busy with making progress.</li><li>Allow myself to learn, make mistakes and improve.</li><li>Regularly evaluate my direction instead of living on autopilot.</li></ol>
+<p>Growth is not an event. It is the accumulation of intentional decisions.</p></details>
+<h2>Reading and Bible reflections</h2>
+<fieldset id="rform" disabled style="border:0;margin:0;padding:0;min-width:0">
+<label>About <select id="rtype"><option>Book</option><option>Bible theme or book</option></select></label>
+<label class="t">Title or theme<input id="rtitle" style="box-sizing:border-box;width:100%"></label>
+<label class="t">My reflection<textarea id="rtext" rows="5"></textarea></label>
+<label class="t">What I will apply<textarea id="rapply" rows="2"></textarea></label>
+<p><button type="button" id="radd">Save reflection</button> <span id="rmsg" role="status"></span></p>
+</fieldset>
+<div id="rlist"></div>
+<h2>All weeks</h2>
+<div class="wrap" id="history"></div>
+<h2>Months, quarters and year</h2>
+<div class="wrap" id="periods"></div>
+<h2>Backup</h2>
+<p>Your entries stay on this phone. Save a backup file every month, because clearing browser data erases them.</p>
+<p><button type="button" id="bsave">Save backup</button> <label>Restore a backup <input type="file" id="bload" accept=".json"></label> <span id="bmsg" role="status"></span></p>
+</main>
+<script>
+document.getElementById("bsave").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([backup.text()],{type:"application/json"}));a.download="scorecard-backup-"+new Date().toLocaleDateString("en-CA")+".json";a.click()};
+document.getElementById("bload").onchange=async e=>{const m=document.getElementById("bmsg");try{backup.restore(await e.target.files[0].text());m.textContent="Backup restored"}catch(x){m.textContent="That file could not be restored."}e.target.value=""};
+</script>
+<script>
+const A=["Faith","Career","Discipline","Relationships","Creativity","Finances"],T=["win","improve","focus"];
+const $=i=>document.getElementById(i),weeks={},timers={};let col,chain=Promise.resolve();
+const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);
+const mon=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,"0")).join("-");
+$("week").value=mon<"2027-01-04"?"2027-01-04":mon;
+let cur=$("week").value;
+const get=k=>({done:{},...weeks[k]});
+A.forEach(a=>{const r=document.createElement("div");r.className="row";r.innerHTML="<span>"+a+"</span><button type=button id=a-"+a+"></button>";$("areas").append(r);
+$("a-"+a).onclick=()=>{const w=get(cur);weeks[cur]={...w,done:{...w.done,[a]:!w.done[a]}};show();table();save(cur)}});
+T.forEach(f=>$(f).oninput=()=>{weeks[cur]={...get(cur),[f]:$(f).value};table();save(cur,700)});
+$("week").onchange=()=>{if($("week").value){cur=$("week").value;show()}};
+function show(){const w=get(cur);A.forEach(a=>{const b=$("a-"+a),on=!!w.done[a];b.textContent=on?"Done":"Not yet";b.setAttribute("aria-pressed",on)});
+T.forEach(f=>{if(document.activeElement!==$(f))$(f).value=w[f]||""});if(typeof counts==="function"&&$("plan").children.length)counts()}
+function save(k,ms=0){clearTimeout(timers[k]);$("status").textContent="Saving…";timers[k]=setTimeout(()=>{
+chain=chain.then(()=>col.doc(k).set(weeks[k])).then(()=>{delete timers[k];$("status").textContent="Saved"}).catch(()=>$("status").textContent="Not saved. Your phone storage may be full.")},ms)}
+const P={w:"This week",m:"This month",q:"This quarter",y:"This year"};
+const PLAN=[
+["Faith and spiritual growth","Established in my identity in Christ and intentional in my walk with God.","How increasingly my thinking, decisions and conduct reflect Scripture.",[
+["dev","Days with 30+ minutes of devotion and prayer","w",7],["disc","Invested in someone's spiritual growth","w",1],["theme","Studied one biblical theme or book","m",1],["mem","Scriptures memorised","m",2],["sj","Weeks I wrote in my spiritual journal","m",4]]],
+["Scientific and professional development","Become a competent and resourceful scientist.","Skills, experience, relationships and independent problem solving.",[
+["papers","Scientific papers read","m",2],["pros","Professionals I connected with","m",2],["stats","Practised statistics or scientific communication","m",1],["tech","New laboratory technique mastered","q",1],["lab","Pursued an internship, volunteering or research opportunity","q",1],["cv","CV and portfolio developed","y",1]]],
+["Personal development and discipline","Become more consistent, intentional and dependable.","How reliably I follow through, especially without motivation.",[
+["plan","Planned the week before it began","w",1],["pri","Days I set three priorities","w",7],["jour","Days I journalled","w",7],["rev","Sunday review done","w",1],["screen","Days I kept distractions and screen time down","w",7],["books","Personal development books (one every two months)","y",6]]],
+["Relationships","Be intentional about loving, appreciating and connecting with people.","Quality of connections, not the number of people.",[
+["talk","Started a meaningful conversation","w",1],["check","Checked in on someone I value","w",1],["express","Expressed appreciation or affection","w",1],["listen","Listened without rushing to respond","w",1],["open","Was honest and vulnerable","w",1],["friend","Invested in a friendship despite distance or busyness","m",1]]],
+["Creativity and self-expression","Develop my creative voice and express myself confidently.","Completed work and growing confidence.",[
+["note","Noted an observation or idea","w",1],["piece","Poem or reflective piece written","m",1],["revise","Revised an existing poem","m",1],["story","Experimented with a story, illustration or comic","q",1],["publish","Explored a publishing opportunity","q",1]]],
+["Entrepreneurship and finances","Create value, manage money and build sustainable opportunities.","Better decisions, more savings, tangible progress.",[
+["track","Tracked income and spending","m",1],["learn","Learned about investing or business finance","m",1],["biz","Explored a biotechnology business opportunity","q",1],["earn","Looked for a way to earn from knowledge or creativity","q",1],["target","Set a realistic savings target","y",1],["idea","Developed and tested a business idea","y",1]]]];
+const ALL=PLAN.flatMap(a=>a[3]);
+function key(p){const [y,m]=cur.split("-");return p==="w"?cur:p==="m"?"m-"+y+"-"+m:p==="q"?"q-"+y+"-Q"+Math.ceil(m/3):"y-"+y}
+PLAN.forEach(([name,goal,measure,items])=>{const d=document.createElement("details");
+d.innerHTML="<summary></summary><p></p>";d.firstChild.textContent=name;d.lastChild.textContent=goal+" Measure: "+measure;
+Object.keys(P).forEach(p=>items.filter(i=>i[2]===p).forEach(([id,label,,max],n)=>{
+if(!n){const h=document.createElement("small");h.textContent=P[p];d.append(h)}
+const r=document.createElement("div");r.className="row";r.innerHTML='<span></span><span class=n><button type=button>−</button><b id="c-'+id+'"></b><button type=button>+</button></span>';r.firstChild.textContent=label;
+r.querySelectorAll("button").forEach((b,i)=>{b.setAttribute("aria-label",(i?"Add: ":"Remove: ")+label);b.onclick=()=>{if($("form").disabled)return;const k=key(p),w=get(k),v=Math.max(0,((w.n||{})[id]||0)+(i?1:-1));weeks[k]={...w,n:{...w.n,[id]:Math.min(v,max)}};show();table();save(k)}});d.append(r)}));
+$("plan").append(d)});
+function counts(){ALL.forEach(([id,,p,max])=>{const v=(get(key(p)).n||{})[id]||0,e=$("c-"+id);e.textContent=v+" / "+max;e.parentNode.classList.toggle("ok",v>=max)})}
+const met=(k,p)=>{const l=ALL.filter(i=>i[2]===p);return l.filter(i=>((weeks[k].n||{})[i[0]]||0)>=i[3]).length+"/"+l.length};
+function grid(el,head,rows,empty){if(!rows.length){const p=document.createElement("p");p.textContent=empty;$(el).replaceChildren(p);return}
+const t=document.createElement("table");[head,...rows].forEach((c,n)=>{const r=t.insertRow();c.forEach(v=>{const e=document.createElement(n?"td":"th");e.append(v);r.append(e)})});$(el).replaceChildren(t)}
+function table(){const keys=Object.keys(weeks).sort().reverse();
+grid("history",["Week of",...A,"Score","Weekly targets","Achievement","Improve","Focus"],keys.filter(k=>/^\d/.test(k)).map(k=>{const w=weeks[k],done=w.done||{},b=document.createElement("button");b.textContent=k;b.onclick=()=>{cur=$("week").value=k;show();scrollTo(0,0)};
+return [b,...A.map(a=>done[a]?"✓":"–"),A.filter(a=>done[a]).length+"/6",met(k,"w"),...T.map(f=>w[f]||"")]}),"Each week you fill in will appear here.");
+grid("periods",["Period","Targets met"],keys.filter(k=>/^[mqy]-/.test(k)).map(k=>[k.slice(2),met(k,k[0])]),"Monthly, quarterly and yearly progress will appear here.")}
+table();function reflections(){const ks=Object.keys(weeks).filter(k=>k.startsWith("r-")).sort().reverse();
+$("rlist").replaceChildren(...ks.map(k=>{const r=weeks[k],d=document.createElement("details");d.open=!!opened[k];d.ontoggle=()=>opened[k]=d.open;
+const add=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;e.style.whiteSpace="pre-wrap";e.style.overflowWrap="anywhere";d.append(e);return e};
+add("summary",r.title+" ("+r.type+", "+r.date+")");add("p",r.text);if(r.apply)add("p","What I will apply: "+r.apply);
+const b=add("button","Delete");b.type="button";b.onclick=()=>{if(b.textContent==="Delete"){b.textContent="Tap again to delete";return}
+col.doc(k).delete().then(()=>{delete weeks[k];reflections()}).catch(()=>$("rmsg").textContent="Not deleted. Try again.")};return d}))}
+const opened={};
+$("radd").onclick=()=>{const title=$("rtitle").value.trim(),text=$("rtext").value.trim();if(!title||!text){$("rmsg").textContent="Add a title and a reflection first.";return}
+const n=new Date(),k="r-"+n.getTime(),r={type:$("rtype").value,title,text,apply:$("rapply").value.trim(),date:n.toLocaleDateString("en-CA")};
+$("radd").disabled=true;$("rmsg").textContent="Saving…";
+col.doc(k).set(r).then(()=>{weeks[k]=r;["rtitle","rtext","rapply"].forEach(i=>$(i).value="");$("rmsg").textContent="Saved";reflections()}).catch(()=>$("rmsg").textContent="Not saved. Your text is still here, so try again.").finally(()=>$("radd").disabled=false)};
+show();
+(async()=>{const fail=()=>$("status").textContent="Phone storage is not available. Turn off private browsing, then reopen the app.";
+const db=await claude.use("db"),user=await claude.use("user"),id=user&&await user.id();
+if(!db||!id)return fail();col=db.collection("data/users/"+id);
+col.onSnapshot(s=>{const ids=new Set(s.docs.map(x=>x.id));Object.keys(weeks).forEach(k=>{if(!ids.has(k)&&!timers[k])delete weeks[k]});s.docs.forEach(x=>{if(!timers[x.id])weeks[x.id]=JSON.parse(JSON.stringify(x.data()))});$("form").disabled=false;$("rform").disabled=false;reflections();if($("status").textContent.startsWith("Loading"))$("status").textContent="Changes save automatically.";show();table()},fail)})();
+</script>
